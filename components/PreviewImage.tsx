@@ -21,6 +21,7 @@ export function PreviewImage({
 }: Props) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
+  const previewSrc = src.startsWith("/") ? src : `/api/image-preview?url=${encodeURIComponent(src)}`;
 
   return (
     <div className={`preview-image ${className}`} aria-busy={!loaded && !failed}>
@@ -28,8 +29,9 @@ export function PreviewImage({
       {src && !failed ? (
         /* eslint-disable-next-line @next/next/no-img-element */
         <img
-          src={src}
+          src={previewSrc}
           alt={alt}
+          referrerPolicy="no-referrer"
           className={`${imageClassName}${loaded ? " is-loaded" : ""}`}
           onLoad={() => setLoaded(true)}
           onError={() => setFailed(true)}

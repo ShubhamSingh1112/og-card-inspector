@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import { AlertCircle, Check, LoaderCircle, Share2, Sparkles } from "lucide-react";
 import { CacheTools } from "@/components/CacheTools";
 import { HealthScoreCard } from "@/components/HealthScoreCard";
+import { InspectionComparison } from "@/components/InspectionComparison";
 import { LeadMagnetBanner } from "@/components/LeadMagnetBanner";
 import { PlatformSwitcher } from "@/components/PlatformSwitcher";
 import { UrlInput } from "@/components/UrlInput";
 import { evaluateMetaHealth } from "@/lib/health-score";
+import { inspectionKey } from "@/lib/inspection-compare";
 import type { HealthReport, OgMetadata } from "@/types";
 
 function isOgMetadata(value: unknown): value is OgMetadata {
@@ -18,6 +20,10 @@ function isOgMetadata(value: unknown): value is OgMetadata {
     typeof metadata.title === "string" &&
     typeof metadata.description === "string" &&
     typeof metadata.image === "string" &&
+    typeof metadata.finalUrl === "string" &&
+    Array.isArray(metadata.images) &&
+    Array.isArray(metadata.duplicateTags) &&
+    Array.isArray(metadata.observedTags) &&
     typeof metadata.siteName === "string" &&
     typeof metadata.twitterCard === "string"
   );
@@ -62,14 +68,19 @@ export function InspectorApp() {
   const [metadata, setMetadata] = useState<OgMetadata | null>(null);
   const [report, setReport] = useState<HealthReport | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [previous, setPrevious] = useState<{ metadata: OgMetadata; report: HealthReport } | null>(null);
 
   const handleInspect = async (targetUrl: string) => {
     setLoading(true);
     setError(null);
     try {
       const data = await fetchMetadata(targetUrl);
+      const nextReport = evaluateMetaHealth(data);
+      setPrevious(metadata && report && inspectionKey(metadata.url) === inspectionKey(data.url)
+        ? { metadata, report }
+        : null);
       setMetadata(data);
-      setReport(evaluateMetaHealth(data));
+      setReport(nextReport);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "An unexpected error occurred while fetching the URL.");
     } finally {
@@ -149,7 +160,8 @@ export function InspectorApp() {
 
       {metadata && report && !loading && (
         <div className="results">
-          <HealthScoreCard report={report} metadata={metadata} />
+          {previous && <InspectionComparison before={previous.metadata} beforeReport={previous.report} after={metadata} afterReport={report} />}
+          <HealthScoreCard report={report} metadata={metadata} onReinspect={() => void handleInspect(metadata.url)} />
           <section className="preview-section">
             <div className="results-heading">
               <div><p className="eyebrow">YOUR LINK, IN CONTEXT</p><h2>Social card previews</h2></div>

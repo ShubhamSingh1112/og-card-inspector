@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronUp, Copy, XCircle } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronUp, Copy, Info, XCircle } from "lucide-react";
 import type { HealthReport, OgMetadata } from "@/types";
+import { FixGuide } from "@/components/FixGuide";
 
 interface Props {
   report: HealthReport;
   metadata: OgMetadata;
+  onReinspect: () => void;
 }
 
 function escapeAttribute(value: string) {
@@ -18,7 +20,7 @@ function escapeAttribute(value: string) {
   })[character] ?? character);
 }
 
-export function HealthScoreCard({ report, metadata }: Props) {
+export function HealthScoreCard({ report, metadata, onReinspect }: Props) {
   const [copiedSnippet, setCopiedSnippet] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
   const [showAllIssues, setShowAllIssues] = useState(false);
@@ -27,27 +29,18 @@ export function HealthScoreCard({ report, metadata }: Props) {
   const criticalCount = report.issues.filter((issue) => issue.severity === "critical").length;
   const warningCount = report.issues.filter((issue) => issue.severity === "warning").length;
   const goodCount = report.issues.filter((issue) => issue.severity === "good").length;
-  const generatedMetaTags = [
-    "<!-- Open Graph -->",
-    '<meta property="og:type" content="website">',
-    `<meta property="og:url" content="${escapeAttribute(metadata.url)}">`,
-    `<meta property="og:title" content="${escapeAttribute(metadata.title)}">`,
-    `<meta property="og:description" content="${escapeAttribute(metadata.description)}">`,
-    metadata.image ? `<meta property="og:image" content="${escapeAttribute(metadata.image)}">` : "",
-    metadata.image ? '<meta property="og:image:width" content="1200">' : "",
-    metadata.image ? '<meta property="og:image:height" content="630">' : "",
-    "",
-    "<!-- X -->",
-    '<meta name="twitter:card" content="summary_large_image">',
-    `<meta name="twitter:url" content="${escapeAttribute(metadata.url)}">`,
-    `<meta name="twitter:title" content="${escapeAttribute(metadata.title)}">`,
-    `<meta name="twitter:description" content="${escapeAttribute(metadata.description)}">`,
-    metadata.image ? `<meta name="twitter:image" content="${escapeAttribute(metadata.image)}">` : "",
-  ].filter(Boolean).join("\n");
+  const infoCount = report.issues.filter((issue) => issue.severity === "info").length;
+  const generatedMetaTags = metadata.observedTags
+    .map((tag) => `<meta ${tag.attribute}="${escapeAttribute(tag.name)}" content="${escapeAttribute(tag.value)}">`)
+    .join("\n");
 
   const handleCopy = async () => {
     setCopyError(null);
     try {
+      if (!generatedMetaTags) {
+        setCopyError("No non-empty Open Graph or X tags were found to copy.");
+        return;
+      }
       await navigator.clipboard.writeText(generatedMetaTags);
       setCopiedSnippet(true);
       window.setTimeout(() => setCopiedSnippet(false), 2000);
@@ -71,27 +64,30 @@ export function HealthScoreCard({ report, metadata }: Props) {
           </div>
           <div>
             <h2 className="score-title">Metadata health</h2>
-            <p className="score-detail">{goodCount} good · {warningCount} warnings · {criticalCount} critical</p>
+            <p className="score-detail">{goodCount} good · {warningCount} warnings · {criticalCount} critical · {infoCount} info</p>
           </div>
         </div>
-        <button className="copy-button" type="button" onClick={() => void handleCopy()}>
+        <button className="copy-button" type="button" onClick={() => void handleCopy()} disabled={!generatedMetaTags}>
           {copiedSnippet ? <Check size={14} /> : <Copy size={14} />}
-          {copiedSnippet ? "Copied" : "Copy meta tags"}
+          {copiedSnippet ? "Copied" : generatedMetaTags ? "Copy detected tags" : "No tags to copy"}
         </button>
       </div>
+      <p className="score-method-note">{report.scoringNote}</p>
       {copyError && <p className="lead-error" role="alert">{copyError}</p>}
       <div className="issue-list">
         {visibleIssues.map((issue) => {
-          const Icon = issue.severity === "good" ? CheckCircle2 : issue.severity === "warning" ? AlertTriangle : XCircle;
-          const iconColor = issue.severity === "good" ? "#24804a" : issue.severity === "warning" ? "#966214" : "#c9252d";
+          const Icon = issue.severity === "good" ? CheckCircle2 : issue.severity === "info" ? Info : issue.severity === "warning" ? AlertTriangle : XCircle;
+          const iconColor = issue.severity === "good" ? "#24804a" : issue.severity === "info" ? "#627084" : issue.severity === "warning" ? "#966214" : "#c9252d";
           return (
             <div className="issue-row" key={issue.id}>
               <Icon size={16} color={iconColor} aria-hidden="true" />
               <div>
                 <strong>{issue.title}</strong>
                 <p>{issue.description}</p>
+                <p className="issue-evidence"><span>Evidence</span> {issue.evidence}</p>
                 {issue.recommendation && <p className="issue-tip">Tip: {issue.recommendation}</p>}
               </div>
+              {issue.scoreImpact !== 0 && <span className="issue-impact">{issue.scoreImpact} pts</span>}
             </div>
           );
         })}
@@ -101,6 +97,7 @@ export function HealthScoreCard({ report, metadata }: Props) {
           </button>
         )}
       </div>
+      <FixGuide key={`${metadata.url}|${metadata.finalUrl}|${JSON.stringify(metadata.observedTags)}`} metadata={metadata} onReinspect={onReinspect} />
     </section>
   );
 }
