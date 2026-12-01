@@ -1325,6 +1325,10 @@ body::before {
 }
 .sample-button:hover { background: var(--brutal-yellow); box-shadow: 2px 2px 0 var(--ink); }
 
+.proof-section {
+  width: 100%;
+  overflow-x: hidden;
+}
 .proof-rail {
   width: 100%;
   margin: -24px 0 95px;

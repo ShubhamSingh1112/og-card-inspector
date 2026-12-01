@@ -29,15 +29,17 @@ export function ImmersiveProofRail() {
   const items = ["META TAGS", "SOCIAL PREVIEW", "HEALTH SCORE", "OG IMAGE STUDIO", "PLATFORM CHECK"];
 
   return (
-    <div className="proof-rail" aria-label="OG Inspector features">
-      <div className={reduceMotion ? "proof-track proof-track-static" : "proof-track"}>
-        {[0, 1, 2].map((copy) => (
-          <div className="proof-track-copy" key={copy} aria-hidden={copy !== 0}>
-            {items.map((item) => (
-              <span key={`${copy}-${item}`}><Check size={14} /> {item}</span>
-            ))}
-          </div>
-        ))}
+    <div className="proof-section" id="proof" data-gsap-reveal>
+      <div className="proof-rail" aria-label="OG Inspector features">
+        <div className={reduceMotion ? "proof-track proof-track-static" : "proof-track"}>
+          {[0, 1, 2].map((copy) => (
+            <div className="proof-track-copy" key={copy} aria-hidden={copy !== 0}>
+              {items.map((item) => (
+                <span key={`${copy}-${item}`}><Check size={14} /> {item}</span>
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
