@@ -1331,7 +1331,7 @@ body::before {
 }
 .proof-rail {
   width: 100%;
-  margin: -24px 0 95px;
+  margin: 20px 0 60px;
   overflow-x: clip;
   overflow-y: visible;
   border-block: 2px solid var(--ink);
