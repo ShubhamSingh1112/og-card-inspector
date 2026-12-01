@@ -55,7 +55,12 @@ export function ThemeToggle() {
 
   useEffect(() => {
     const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
-    if (savedTheme === "light" || savedTheme === "dark") applyTheme(savedTheme);
+    if (savedTheme === "light" || savedTheme === "dark") {
+      applyTheme(savedTheme);
+    } else {
+      applyTheme("dark");
+      window.localStorage.setItem(THEME_STORAGE_KEY, "dark");
+    }
     window.dispatchEvent(new Event("theme-preference-change"));
   }, []);
 
@@ -114,7 +119,7 @@ export function CookieConsentCard() {
       </div>
       <h2>Cookies, minus the mystery.</h2>
       <p className="cookie-copy">
-        We use essential storage to remember this choice and your theme. No ads or analytics cookies are used.
+        We use essential storage for this choice, your theme, and signed-in sessions. No ads or analytics cookies are used.
       </p>
       {showPolicy && (
         <div className="cookie-policy-copy" id="cookie-policy-summary">

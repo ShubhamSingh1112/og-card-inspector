@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { PwaRegister } from "@/components/PwaRegister";
 import { CookieConsentCard } from "@/components/SitePreferences";
 import { MotionEffects } from "@/components/MotionEffects";
+import { AuthProvider } from "@/components/AuthProvider";
 import { getSiteUrl } from "@/lib/site-url";
 import "./globals.css";
 
@@ -54,10 +55,12 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <PwaRegister />
-        <CookieConsentCard />
-        <MotionEffects />
-        {children}
+        <AuthProvider>
+          <PwaRegister />
+          <CookieConsentCard />
+          <MotionEffects />
+          {children}
+        </AuthProvider>
       </body>
     </html>
   );

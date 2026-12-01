@@ -3,6 +3,8 @@ import { ArrowDown, ArrowRight, Check, ChevronDown, ShieldCheck } from "lucide-r
 import { InspectorApp } from "@/components/InspectorApp";
 import { CookieSettingsButton, ThemeToggle } from "@/components/SitePreferences";
 import { BrandGlyph, PreviewGlyph, ScanGlyph, SparkleGlyph, RefreshPreviewGlyph } from "@/components/BrandIcons";
+import { ImmersiveProofRail, ImmersiveWorkflow } from "@/components/ImmersiveSections";
+import { AuthNavigation } from "@/components/AuthNavigation";
 
 const checks = [
   "Open Graph and X card tags",
@@ -37,6 +39,7 @@ export default function Home() {
         <div className="header-actions">
           <Link className="header-link" href="/create"><PreviewGlyph size={17} /> Create an image</Link>
           <a className="header-link" href="#how-it-works">How it works <ArrowDown size={15} /></a>
+          <AuthNavigation />
           <ThemeToggle />
         </div>
       </header>
@@ -50,6 +53,10 @@ export default function Home() {
         <InspectorApp />
         <div className="trust-line"><ShieldCheck size={15} /> Free to use <span>·</span> No account needed <span>·</span> Results in seconds</div>
       </section>
+
+      <ImmersiveProofRail />
+
+      <ImmersiveWorkflow />
 
       <section className="creator-teaser" data-gsap-reveal>
         <div className="creator-teaser-copy"><p className="eyebrow">A BETTER WAY TO SHOW UP</p><h2>Great links deserve<br /><em>great artwork.</em></h2><p>Turn a title and a thought into a polished 1200 × 630 social card. Pick a mood, make it yours, and download it ready to share.</p><Link className="creator-link" href="/create">Create your OG image <ArrowRight size={17} /></Link></div>

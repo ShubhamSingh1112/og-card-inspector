@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AuthNavigation } from "@/components/AuthNavigation";
 
 export const metadata = {
   title: "Cookie Policy",
@@ -13,7 +14,7 @@ export default function CookiePolicyPage() {
           <span className="brand-mark">O</span>
           <span>OG Inspector<span className="brand-period">.</span></span>
         </Link>
-        <Link className="header-link" href="/">Back to inspector <span aria-hidden="true">↗</span></Link>
+        <div className="header-actions"><Link className="header-link" href="/">Back to inspector <span aria-hidden="true">↗</span></Link><AuthNavigation /></div>
       </header>
       <article className="policy-content">
         <p className="eyebrow">THE SMALL PRINT, MADE SIMPLE</p>
@@ -22,11 +23,12 @@ export default function CookiePolicyPage() {
         <section>
           <h2>What we use</h2>
           <p>
-            OG Card Inspector does not use advertising or analytics cookies. We use one first-party cookie to
-            remember your cookie preference so we do not show the consent card on every visit.
+            OG Card Inspector does not use advertising or analytics cookies. We use a first-party preference cookie
+            to remember your choice. If you sign in, Clerk also uses essential session cookies to keep your account secure.
           </p>
           <ul>
             <li><strong>og-inspector-cookie-consent</strong> — stores your selection (essential only or accept all) for up to 180 days.</li>
+            <li><strong>Clerk session cookies</strong> — used only when you sign in to authenticate and maintain your session.</li>
           </ul>
         </section>
         <section>

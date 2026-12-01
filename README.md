@@ -27,6 +27,8 @@ bun run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
+To enable accounts, copy `.env.example` to `.env.local` and add a Clerk publishable key and server secret key. Restart the development server after adding keys. Without both keys, public inspection and image creation remain available while sign-in, sign-up, and account routes show a setup message.
+
 Run the production checks locally:
 
 ```bash

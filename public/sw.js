@@ -1,4 +1,4 @@
-const CACHE_NAME = "og-card-inspector-v1";
+const CACHE_NAME = "og-card-inspector-v2";
 const OFFLINE_URL = "/offline.html";
 
 self.addEventListener("install", (event) => {
@@ -39,14 +39,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (url.pathname.startsWith("/_next/static/")) {
-    event.respondWith((async () => {
-      const cache = await caches.open(CACHE_NAME);
-      const cachedResponse = await cache.match(request);
-      if (cachedResponse) return cachedResponse;
-      const response = await fetch(request);
-      if (response.ok) await cache.put(request, response.clone());
-      return response;
-    })());
-  }
+  // Never cache Next.js chunks in the service worker. Stale chunk/module graphs
+  // can cause runtime factory errors after a deploy or during development.
 });
