@@ -35,8 +35,8 @@ export default async function AccountPage() {
           <p>{account.plan === "pro" ? "Pro access is enabled for this account." : "Your free account is ready to use."}</p>
         </section>
         <section className="account-panel" aria-labelledby="account-usage-title">
-          <p className="eyebrow">USAGE</p><h2 id="account-usage-title">Usage tracking is not configured</h2>
-          <p>No usage totals, remaining quota, or reset date are shown until server-side limits are enabled.</p>
+          <p className="eyebrow">USAGE</p><h2 id="account-usage-title">Usage totals are not shown here</h2>
+          <p>When enabled, server-side limits apply to inspections and uncached image previews. This account page does not display usage totals or reset dates.</p>
         </section>
         <section className="account-panel" aria-labelledby="account-billing-title">
           <p className="eyebrow">BILLING</p><h2 id="account-billing-title">No billing period</h2>

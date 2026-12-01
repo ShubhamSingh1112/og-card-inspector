@@ -3,8 +3,8 @@
 This file is the shared source of truth for product scope, phase status, decisions, and validation. Update it when requirements change. Work one phase at a time; do not begin the next phase until the user approves it.
 
 **Last updated:** 2026-12-01  
-**Current phase:** Phase 4 — Authentication and entitlements  
-**Next planned phase:** Phase 5 — Usage limits and abuse protection, after the Clerk browser sign-in flow is verified  
+**Current phase:** Phase 6 — Sitemap and multi-page scanning  
+**Next planned phase:** Phase 7 — Monitoring and alerts, after Phase 6 and Phase 5 deployment gates are verified  
 **Project stack:** Next.js 16 App Router, React 19, TypeScript, Bun, Clerk authentication; deployed with a Vercel-compatible setup. No database or payment provider is currently integrated.
 
 ## Progress board
@@ -15,9 +15,9 @@ This file is the shared source of truth for product scope, phase status, decisio
 | 1. Dependable inspector | Complete | Safe URL fetching, metadata extraction, image checks, explainable health report, and tests are in place. |
 | 2. Actionable fixes | Complete | Grounded editable values, copyable HTML and Next.js App Router output, and reinspection comparison are in place. |
 | 3. Image Studio | Implemented; browser verification pending | Three layouts, three palettes, logo upload, inspection prefill, PNG download, and published-image metadata output are implemented. Smooth touch scrolling and stale service-worker chunk caching were corrected. Hard-refresh the existing browser tab once to clear its old worker-controlled chunks, then verify touch scrolling and image download in the browser. |
-| 4. Authentication and entitlements | Implemented; browser sign-in verification pending | Clerk routes, account protection, server-side plan resolution, and `.env.local` credentials are in place. Sign-in and sign-up return 200; signed-out account access redirects to sign-in. Verify the interactive account flow before Phase 5. |
-| 5. Usage limits and abuse protection | Planned | Depends on Phase 4 entitlement decisions and trusted deployment proxy configuration. |
-| 6. Sitemap scanning | Planned | Bounded multi-page inspection; depends on configured limits. |
+| 4. Authentication and entitlements | Complete; production configuration review pending | Clerk routes, account protection, server-side plan resolution, and `.env.local` credentials are in place. The user confirmed the interactive sign-in/account flow works in real-user testing. Review allowed sign-in methods and redirect URLs in the Clerk Dashboard before production. |
+| 5. Usage limits and abuse protection | Implemented; activation/integration verification pending | Atomic Upstash quotas, trusted Vercel IP identification, configurable caps, HMAC identifiers, and cache-aware preview counting are implemented. Enforcement remains off until credentials and live Redis/Vercel tests are complete. |
+| 6. Sitemap scanning | Implemented; live quota verification pending | Dedicated sitemap discovery, bounded URL selection, sequential inspection, filters, partial results, and CSV export are implemented. The feature requires active Phase 5 quotas. |
 | 7. Monitoring and alerts | Planned | Recurring checks, history, and alerts; depends on storage, scheduling, and cost decisions. |
 | 8. Hosted dynamic OG image API | Planned — later | Defer until image creation, entitlements, and abuse controls are stable. |
 | 9. Paid subscriptions | Approval required before implementation | Provider, business eligibility, settlement, pricing, and billing behavior need review first. |
@@ -124,7 +124,7 @@ Image Studio already exists and must be improved in place. Preserve working rout
 - [x] Add tests for default Free, Anonymous access, and server-only Pro resolution.
 - [x] Add `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` to the ignored `.env.local` and restart Next.
 - [x] Smoke-check `/sign-in` and `/sign-up` return 200 and that a signed-out request to `/account` redirects to sign-in.
-- [ ] In a browser, verify the interactive sign-up/sign-in/account/sign-out flow without creating unintended accounts.
+- [x] User confirmed the interactive sign-in/account flow works during real-user testing; report any issues found in future testing.
 - [ ] Review allowed sign-in methods and redirect URLs in the Clerk Dashboard before production.
 
 **Decision recorded:** Clerk is the identity provider. Clerk private metadata is the initial server-managed plan source; no separate database is needed for Phase 4. To mark an account Pro for an internal/manual grant, set that user's Clerk **private metadata** to `{"ogInspectorPlan":"pro"}`. Never put this value in public or unsafe metadata. Usage counters, atomic quotas, reset periods, and any database choice remain Phase 5 decisions. No paid plan or pricing is active.
@@ -133,13 +133,37 @@ Image Studio already exists and must be improved in place. Preserve working rout
 
 **Goal:** Apply server-enforced limits to expensive or abuse-prone features.
 
+**Status: Implemented behind an explicit disabled-by-default gate; live Redis verification required before activation.**
+
+**Current findings:** Both public URL-fetch routes use `lib/safe-fetch.ts`, which normalizes HTTP(S), rejects non-public DNS results, pins requests to validated addresses, revalidates redirects, applies timeouts, and caps response bytes. User-uploaded logos stay in the browser and are not fetched by the server. The deployment is Vercel and usage state is stored in Upstash Redis. Anonymous identifiers use Vercel's `ipAddress()` helper (the trusted `x-real-ip` header Vercel overwrites); arbitrary forwarded headers are never parsed. Identifiers are HMAC-SHA256 keys, not raw IP addresses or Clerk IDs. Redis counters expire at their reset boundary.
+
+**Quota behavior:** Daily inspection limits use a UTC calendar day and reset at 00:00 UTC. A structurally valid HTTP(S) inspection request consumes one attempt immediately before outbound DNS/fetch work; downstream upstream failures still consume it. Limits are 7/day anonymous, 30/day Free, and 100/day Pro, with Pro derived only from Clerk private metadata. Image preview attempts use an exact rolling 60-minute sorted-set window, limited to 30 accepted origin requests per visitor/account. Successful public preview responses are cached at the Vercel CDN and browser for one hour; a cache hit does not invoke the route and therefore consumes no preview attempt. Failed previews are not cached and do consume an attempt once URL syntax is valid.
+
+The `OG_USAGE_LIMITS_ENABLED` feature flag defaults to `false`. Keep it off until the Upstash credentials are configured and live Redis atomicity, reset-boundary, cache-hit, and fail-closed behavior have been integration-tested. Redis errors or missing trusted IP information return `503`; quotas never silently fail open.
+
+- [x] Confirm Vercel and Upstash Redis as the deployment and atomic storage choices.
+- [x] Set starter limits: anonymous 7/day, Free 30/day, Pro 100/day, and previews 30/hour.
+- [x] Document UTC calendar-day resets and exact rolling 60-minute preview windows.
+- [x] Use Vercel `ipAddress()`; do not parse caller-controlled forwarded headers.
+- [x] Keep the existing SSRF protections intact and consume quota before outbound fetching.
+- [x] Add structured 429 limit responses and fail-closed 503 responses for quota infrastructure failures.
+- [x] Cache successful public previews at Vercel's CDN and browser for one hour; cache hits do not execute the quota check.
+- [x] Add `OG_USAGE_LIMITS_ENABLED=false` as the default. Do not add `true` to local or production environment until the integration checks below pass.
+- [x] Add policy tests for plan caps, UTC reset boundaries, retry-after values, response shape, configuration overrides, and preview cache headers.
+- [ ] Configure Upstash credentials and a 32-byte HMAC secret in local and Vercel environments without exposing them.
+- [ ] Integration-test concurrent Redis increments, exact rolling-window expiry, UTC daily reset, exhausted-limit behavior, and Redis outage behavior.
+- [ ] Verify repeated cached preview requests do not reach the function or consume quota on Vercel.
+- [ ] Activate `OG_USAGE_LIMITS_ENABLED=true` only after all tests above pass.
+
+**Validation record (2026-12-01):** `bun test` — 28 passed (86 assertions); `bun run typecheck` — passed; `bun run lint` — passed; `bun run build` — passed. These are policy/unit and build checks only. Upstash credentials are not present in `.env.local`, so live Redis concurrency/reset/outage tests and a Vercel deployed cache-hit check are still pending. The feature flag remains absent (therefore off). The Clerk interactive browser sign-in check remains a separate Phase 4 item and has not been completed.
+
 - [ ] Confirm trusted proxy/IP configuration for the actual host; never trust arbitrary client IP headers.
 - [ ] Enforce anonymous limits using server-verified IPs and hashed identifiers where feasible.
 - [ ] Set a documented retention period and account for shared networks and changing addresses.
 - [ ] Enforce signed-in quotas by authenticated user ID.
 - [ ] Make quota checks and deductions atomic; handle retries and concurrent requests safely.
 - [ ] Return structured limit errors and prevent repeated retries after a hard limit.
-- [ ] Apply equivalent SSRF, redirect, timeout, protocol, and size controls to all URL/image/logo fetching.
+- [x] Apply SSRF, redirect, timeout, protocol, and size controls to server-side page and social-image fetching. Local logo uploads remain client-side and are not fetched by the server.
 - [ ] Add basic rate limiting and abuse monitoring without permanent bans based on one suspicious request.
 - [ ] Configure limits centrally and review infrastructure cost before enabling them.
 
@@ -147,15 +171,24 @@ Image Studio already exists and must be improved in place. Preserve working rout
 
 **Goal:** Inspect a bounded list of pages without creating a general-purpose crawler.
 
-- [ ] Accept a sitemap URL or discover a sitemap for a domain safely.
-- [ ] Parse and deduplicate entries; show the number discovered before scanning.
-- [ ] Let users select a bounded scan size subject to entitlements.
-- [ ] Scan sequentially or with conservative concurrency and clear progress.
-- [ ] Track successes, failures, and skipped URLs without aborting the whole scan.
-- [ ] Show title, description, OG image status, critical issues, and inspection status per URL.
-- [ ] Add filters for missing images/titles, invalid metadata, and failed pages.
-- [ ] Link each row to its detailed inspection report and support CSV export.
-- [ ] Respect URL safety checks, limits, and timeouts. Do not add unrelated crawling, ranking, backlinks, or keyword features.
+**Status: Implemented; automated validation passed; live quota integration pending.**
+
+**Decision recorded:** Sitemap discovery consumes one daily inspection; each scanned page consumes one more through `/api/scrape`. The scan selection is capped at the remaining daily inspections after discovery and 100 pages. Sitemap documents are limited to three same-origin files, 1 MB each, with a maximum of 2,000 discovered pages. Only URLs on the entered site's exact origin are eligible. Scans are sequential and use the existing safe `/api/scrape` endpoint, preserving its SSRF checks and per-page quota enforcement. The feature requires `OG_USAGE_LIMITS_ENABLED=true` and returns an availability message while Phase 5 enforcement is off.
+
+- [x] Accept a direct sitemap URL or discover one through same-origin `robots.txt` and `/sitemap.xml` fallback.
+- [x] Parse sitemap URL sets and bounded sitemap indexes; deduplicate normalized page URLs and skip cross-origin entries.
+- [x] Show the discovered count before page scanning; explain the one-inspection discovery cost.
+- [x] Let users select a scan size limited by current daily quota and a 100-page hard cap.
+- [x] Scan sequentially through the existing inspector endpoint and show per-page progress with a stop control.
+- [x] Track success, failure, skipped, and quota-stopped rows without aborting on an ordinary page failure.
+- [x] Show title, description, OG image status, and inspection status per page.
+- [x] Add filters for missing images/titles, metadata issues, and failed/skipped pages.
+- [x] Export scan results as CSV.
+- [x] Reuse URL safety, protocol, redirect, DNS pinning, timeout, response-size, and daily quota controls. Do not add general crawling, ranking, backlinks, or keyword features.
+- [x] Run automated validation and confirm `/api/sitemap/discover` fails closed when Phase 5 is disabled.
+- [ ] With Upstash credentials configured, verify discovery and page scans consume the documented quota and enforce selected plan caps.
+
+**Validation record (2026-12-01):** `bun test` — 33 passed (97 assertions); `bun run typecheck` — passed; `bun run lint` — passed; isolated `bun run build` — passed and includes `/scan` and `/api/sitemap/discover`. Local HTTP smoke check returned the expected `503 usage_limits_required` while the Phase 5 flag is off. Live discovery and scan execution remain unavailable until Upstash credentials are configured and Phase 5 integration checks pass.
 
 ## Phase 7 — Monitoring and alerts
 

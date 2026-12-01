@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { extractPageMetadata, applyImageChecks } from "@/lib/meta-extractor";
 import { validateSocialImages } from "@/lib/image-validation";
 import { fetchPublicResource, normalizeHttpUrl, SafeFetchError } from "@/lib/safe-fetch";
+import { checkDailyInspectionLimit, quotaExceededResponse, UsageLimitUnavailableError, usageUnavailableResponse } from "@/lib/usage-limiter";
 
 export const runtime = "nodejs";
 
@@ -33,6 +34,8 @@ export async function GET(request: Request) {
 
   try {
     const normalizedUrl = normalizeHttpUrl(targetUrl);
+    const quota = await checkDailyInspectionLimit(request);
+    if (!quota.allowed) return quotaExceededResponse(quota);
     const page = await fetchPublicResource(normalizedUrl.href, { maxBytes: MAX_HTML_BYTES, timeoutMs: 6_000, maxRedirects: 5 });
     const contentType = (page.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
     if (!HTML_CONTENT_TYPES.has(contentType)) {
@@ -47,6 +50,7 @@ export async function GET(request: Request) {
       { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (error) {
+    if (error instanceof UsageLimitUnavailableError) return usageUnavailableResponse();
     if (error instanceof SafeFetchError) return safeFetchResponse(error);
     return errorResponse("The page could not be inspected. Please check the URL and try again.", 502);
   }

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { isSafeImageDimensions, readImageDimensions } from "@/lib/image-validation";
-import { fetchPublicResource, SafeFetchError } from "@/lib/safe-fetch";
+import { fetchPublicResource, normalizeHttpUrl, SafeFetchError } from "@/lib/safe-fetch";
+import { checkImagePreviewLimit, quotaExceededResponse, UsageLimitUnavailableError, usageUnavailableResponse } from "@/lib/usage-limiter";
+import { PREVIEW_CACHE_HEADERS } from "@/lib/usage-policy";
 
 export const runtime = "nodejs";
 
@@ -15,7 +17,10 @@ export async function GET(request: Request) {
   const imageUrl = new URL(request.url).searchParams.get("url");
   if (!imageUrl) return failure("Missing image URL.", 400);
   try {
-    const image = await fetchPublicResource(imageUrl, { maxBytes: MAX_PREVIEW_BYTES, timeoutMs: 4_000, maxRedirects: 3 });
+    const normalizedUrl = normalizeHttpUrl(imageUrl);
+    const quota = await checkImagePreviewLimit(request);
+    if (!quota.allowed) return quotaExceededResponse(quota);
+    const image = await fetchPublicResource(normalizedUrl.href, { maxBytes: MAX_PREVIEW_BYTES, timeoutMs: 4_000, maxRedirects: 3 });
     const contentType = (image.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
     if (!IMAGE_TYPES.has(contentType)) return failure("The URL did not return a supported image.", 415);
     const dimensions = readImageDimensions(image.body, contentType);
@@ -30,10 +35,13 @@ export async function GET(request: Request) {
         "X-Content-Type-Options": "nosniff",
         "Content-Security-Policy": "default-src 'none'; sandbox",
         "Referrer-Policy": "no-referrer",
-        "Cache-Control": "private, no-store",
+        // This response contains only a publicly fetched image. Cache it at Vercel and
+        // in browsers so cache hits never reach the quota check.
+        ...PREVIEW_CACHE_HEADERS,
       },
     });
   } catch (error) {
+    if (error instanceof UsageLimitUnavailableError) return usageUnavailableResponse();
     if (error instanceof SafeFetchError) {
       if (error.code === "invalid_url") return failure(error.message, 400);
       if (error.code === "blocked") return failure(error.message, 403);

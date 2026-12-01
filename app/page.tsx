@@ -37,6 +37,7 @@ export default function Home() {
           <span>OG Inspector<span className="brand-period">.</span></span>
         </Link>
         <div className="header-actions">
+          <Link className="header-link" href="/scan"><ScanGlyph size={17} /> Scan a sitemap</Link>
           <Link className="header-link" href="/create"><PreviewGlyph size={17} /> Create an image</Link>
           <a className="header-link" href="#how-it-works">How it works <ArrowDown size={15} /></a>
           <AuthNavigation />
@@ -134,6 +135,7 @@ export default function Home() {
           <Link href="/privacy">Privacy</Link>
           <Link href="/cookies">Cookies</Link>
           <Link href="/contact">Contact</Link>
+          <Link href="/scan">Sitemap scanner</Link>
           <CookieSettingsButton />
         </div>
       </footer>
